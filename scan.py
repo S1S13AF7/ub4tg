@@ -368,7 +368,7 @@ async def run_scan():
 						
 						ids = [
 							int(x) for x in id_re.findall(h)
-							if int(x) >= 10000
+							if int(x) >= 10000 and int(x) != BOT_ID
 						]
 						
 						if NO_LAB_RE.search(t):

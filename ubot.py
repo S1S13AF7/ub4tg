@@ -2802,7 +2802,11 @@ async def main():
 							r'tg://openmessage\?user_id=(\d+)', h
 						):
 							u_id = int(uid_s)
-							if u_id >= 10000 and u_id not in noeb:
+							if (
+								u_id >= 10000
+								and u_id != bio_attacker_bot_ID
+								and u_id not in noeb
+							):
 								found.add(u_id)
 								if db_sqlite3:
 									c.execute("""INSERT OR IGNORE INTO avocado 
