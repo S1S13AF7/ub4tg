@@ -631,19 +631,6 @@ async def main():
 		
 		def get_0zip_candidates() -> list:
 			urls = []
-			if uapi_ok and u_api_url:
-				if re.search(r'/cb\.php(?:[?#]|$)', u_api_url, re.IGNORECASE):
-					uapi_zip = re.sub(
-						r'/cb\.php(?=[?#]|$)',
-						'/0.zip',
-						u_api_url,
-						count=1,
-						flags=re.IGNORECASE
-					)
-				else:
-					uapi_zip = u_api_url.rstrip('/') + '/0.zip'
-				if uapi_zip not in urls:
-					urls.append(uapi_zip)
 			if bio_0_url and bio_0_url not in urls:
 				urls.append(bio_0_url)
 			return urls
@@ -782,18 +769,16 @@ async def main():
 			
 			need_dl = not has_zip and not has_db0
 			last_err = None
-			for idx, cand_url in enumerate(candidates):
+			for cand_url in candidates:
 				st, err = _try_fetch_0zip(
 					cand_url, zip_path_0, work_dir_0, need_dl
 				)
 				if st in ('ok', 'updated'):
-					if st == 'updated' and idx == 0 and len(candidates) > 1:
-						print('📦 [0.zip] Оновлено напряму через uapi!')
 					return st, None
 				last_err = err
 			
 			return 'retry_1h', last_err
-				
+		
 		if db_sqlite3:
 			sqlite_path = f"{my_id}.sqlite"
 			if os.name == 'nt' and os.path.exists(r"D:\Misc\projects\Python"):
@@ -3470,13 +3455,11 @@ async def main():
 					return 'ok', None
 				
 				last_err = None
-				for idx, cand_url in enumerate(candidates):
+				for cand_url in candidates:
 					st, err = _try_fetch_0zip(
 						cand_url, zip_path, work_dir, need_dl
 					)
 					if st in ('ok', 'updated'):
-						if st == 'updated' and idx == 0 and len(candidates) > 1:
-							print('📦 [0.zip] Оновлено напряму через uapi!')
 						return st, None
 					last_err = err
 				
