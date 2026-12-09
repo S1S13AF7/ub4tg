@@ -2796,9 +2796,13 @@ async def main():
 						h = utils.sanitize_parse_mode('html').unparse(m.raw_text, m.entities or [])
 						if save_txt:
 							dump_lines.append(f"=== MSG ID: {m.id} | {m.date.strftime('%d.%m.%Y %H:%M:%S')} UTC ===\n{h}\n")
-						for uid_s in re.findall(r'tg://openmessage\?user_id=(\d+)', h):
+						if NO_LAB_RE.search(m.raw_text):
+							continue
+						for uid_s in re.findall(
+							r'tg://openmessage\?user_id=(\d+)', h
+						):
 							u_id = int(uid_s)
-							if u_id >= 100 and u_id not in noeb:
+							if u_id >= 10000 and u_id not in noeb:
 								found.add(u_id)
 								if db_sqlite3:
 									c.execute("""INSERT OR IGNORE INTO avocado 
