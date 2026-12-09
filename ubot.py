@@ -866,7 +866,36 @@ async def main():
 				except Exception as e:
 					print(f"err optimize: {e}")
 			
-			def import_0sqlite(db0_file: str):
+			def purge_noeb(chunk_size: int = 500):
+				if not db_sqlite3:
+					return 0
+				bad_ids = []
+				for raw_x in noeb:
+					try:
+						xi = int(raw_x)
+						if xi >= 100:
+							bad_ids.append(xi)
+					except Exception:
+						pass
+				if not bad_ids:
+					return 0
+				
+				del_sq = 0
+				try:
+					for i in range(0, len(bad_ids), chunk_size):
+						part = bad_ids[i:i + chunk_size]
+						ph = ','.join('?' for _ in part)
+						c.execute(
+							f"DELETE FROM avocado WHERE user_id IN ({ph})",
+							part
+						)
+						del_sq += max(0, int(c.rowcount or 0))
+					conn.commit()
+				except Exception as e:
+					print(f'⚠️ Помилка purge_noeb (SQLite): {e}')
+				return del_sq
+			
+			def (db0_file: str):
 				if not os.path.exists(db0_file):
 					return 0
 				added = 0
@@ -911,6 +940,7 @@ async def main():
 			
 			if not just_cloned_0 and os.path.exists(db0_path_0):
 				import_0sqlite(db0_path_0)
+			purge_noeb()
 		
 		########################################################################
 		
@@ -2787,8 +2817,11 @@ async def main():
 						await asyncio.sleep(0.5)
 				if db_sqlite3:
 					conn.commit()
+					purge_noeb()
 				if db_pymysql:
 					con.commit()
+				
+				res_msg = f'✅ Скан <b>{title}</b> завершено!\nПеревірено: {checked} | Нових ID: {len(found)}'
 				
 				res_msg = f'✅ Скан <b>{title}</b> завершено!\nПеревірено: {checked} | Нових ID: {len(found)}'
 				if save_txt and dump_lines:
@@ -2847,6 +2880,8 @@ async def main():
 						con.commit()
 					except Exception as e:
 						print(f'⚠️ Помилка MySQL при .reset: {e}')
+				
+				purge_noeb()
 				
 				if spy_mode:
 					print(f'🔄 [spy_mode] .reset: скинуто записів у БД: {reset_cnt}')
@@ -3475,6 +3510,7 @@ async def main():
 					)
 					if status == 'updated' and os.path.exists(db0_path):
 						import_0sqlite(db0_path)
+						purge_noeb()
 					elif status == 'retry_1h':
 						print(
 							f'⚠️ [0.zip] {err_msg}. '
