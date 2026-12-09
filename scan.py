@@ -327,6 +327,7 @@ async def run_scan():
 		max_when = 0
 		id_re = re.compile(r'tg://openmessage\?user_id=(\d+)')
 		
+		wf = None
 		try:
 			for chat_ref in CHATS_TO_SCAN:
 				try:
@@ -367,39 +368,10 @@ async def run_scan():
 						
 						ids = [
 							int(x) for x in id_re.findall(h)
-							if int(x) >= 100
+							if int(x) >= 10000
 						]
 						
 						if NO_LAB_RE.search(t):
-							t_low = t.lower()
-							bad_ids = [x for x in ids if x != my_id]
-							if (
-								'самого себя' not in t_low
-								and 'yourself' not in t_low
-								and bad_ids
-							):
-								bad_uid = bad_ids[0]
-								if bad_uid not in noeb:
-									add_noeb(bad_uid)
-									
-								c.execute(
-									"DELETE FROM avocado WHERE user_id = ?",
-									(bad_uid,)
-								)
-								if db_pymysql and d:
-									try:
-										d.execute(
-											"DELETE FROM `tg_bio_users` "
-											"WHERE `user_id` = %s",
-											(bad_uid,)
-										)
-										d.execute(
-											"DELETE FROM `tg_bio_attack` "
-											"WHERE `user_id` = %s",
-											(bad_uid,)
-										)
-									except Exception as e:
-										print(f"⚠️ MySQL err: {e}")
 							continue
 						
 						for uid in ids:
@@ -541,11 +513,12 @@ async def run_scan():
 		row_max = c.fetchone()
 		if row_max and row_max[0]:
 			max_when = max(max_when, int(row_max[0]))
+		if max_when > 0:
+			max_when = max_when - (max_when % 60)
 		
 		print("🗜️ Оптимізую та стискаю 0.sqlite...")
 		c.execute("VACUUM")
 		c.execute("PRAGMA optimize")
-		save_noeb()
 		conn.commit()
 		conn.close()
 		
