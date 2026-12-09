@@ -895,7 +895,7 @@ async def main():
 					print(f'⚠️ Помилка purge_noeb (SQLite): {e}')
 				return del_sq
 			
-			def (db0_file: str):
+			def import_0sqlite(db0_file: str):
 				if not os.path.exists(db0_file):
 					return 0
 				added = 0
@@ -2823,7 +2823,6 @@ async def main():
 				
 				res_msg = f'✅ Скан <b>{title}</b> завершено!\nПеревірено: {checked} | Нових ID: {len(found)}'
 				
-				res_msg = f'✅ Скан <b>{title}</b> завершено!\nПеревірено: {checked} | Нових ID: {len(found)}'
 				if save_txt and dump_lines:
 					work_dir = default_directory if (is_termux and default_directory) else '.'
 					fname = os.path.join(work_dir, f"scan_{target.id}.txt")
