@@ -1,8 +1,8 @@
 # requirements.txt
 
-aiogram==2.25.2
-emoji
-pymysql
+#aiogram==2.25.2
+#emoji
+pymysql; sys_platform == 'win32'
 pywin32; sys_platform == 'win32'
 qrcode
 Telethon
