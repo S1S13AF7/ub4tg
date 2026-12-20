@@ -1272,7 +1272,6 @@ async def main():
 					await asyncio.sleep(wait_left)
 				if not spy_mode and a_h and get_pt() > 1:
 					await client.send_message(6333102398, '.хил')
-					fever_until = 0
 			except Exception as e:
 				print(f'⚠️ Помилка при автолікуванні (.хил): {e}')
 			finally:
@@ -1918,6 +1917,14 @@ async def main():
 			
 			print(f'🗑️ Видалено неігровий ID @{bad_uid} із баз та додано в noeb.')
 		
+		@client.on(events.NewMessage(incoming=True, from_users=6333102398,
+		pattern=r'(You have been infected|Вы были заражены)'))
+		async def pm_infected_self(event):
+			if not event.is_private or event.message.fwd_from:
+				return
+			print('⚠️ Мене заразили (ЛС без ID).')
+			asyncio.create_task(auto_heal())
+		
 		@client.on(events.NewMessage(incoming=True, from_users=6333102398))
 		async def infect_router(event):
 			global last_bz_time, ostalos_pt, pt_time, letal
@@ -2118,10 +2125,7 @@ async def main():
 					if db_pymysql:
 						con.commit()
 					print(f'➕ Мене заразив @{u1id} — додано в базу.')
-					if not spy_mode and a_h and get_pt() > 1:
-						await asyncio.sleep(random.uniform(4.0, 7.0))
-						await client.send_message(6333102398, '.хил')
-					return
+					asyncio.create_task(auto_heal())
 				
 				if u1id == my_id:
 					p_bio, p_days, p_rem, p_vir = parse_details(h, t)
@@ -2229,9 +2233,7 @@ async def main():
 			if uid_single == my_id:
 				if is_passive_inf:
 					print('⚠️ Мене заразили (без нападника).')
-					if not spy_mode and a_h and get_pt() > 1:
-						await asyncio.sleep(random.uniform(4.0, 7.0))
-						await client.send_message(6333102398, '.хил')
+					asyncio.create_task(auto_heal())
 				return
 			
 			save_unknown_victim(uid_single)
