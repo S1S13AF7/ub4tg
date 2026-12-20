@@ -2606,13 +2606,6 @@ async def main():
 					'⏳ Зараз працює циклічна жралка (<code>.стоп</code>).'
 				)
 				return
-			if fever_until > int(time.time()):
-				fv_m = (fever_until - int(time.time())) // 60 + 1
-				await safe_edit(
-					event,
-					f'🤒 Зараз гарячка ще ~{fv_m} хв.'
-				)
-				return
 			
 			cur_pt = get_pt()
 			if cur_pt <= 1:
@@ -2761,12 +2754,13 @@ async def main():
 				sent_count = 0
 				
 				for uid, plus_val in valid_targets:
-					if (
-						not bf_run
-						or fever_until > int(time.time())
-						or get_pt() <= 1
-					):
+					if not bf_run or get_pt() <= 1:
 						break
+					if fever_until > int(time.time()):
+						if not spy_mode and a_h and get_pt() > 1:
+							await asyncio.sleep(random.uniform(7.5, 9.0))
+						if fever_until > int(time.time()):
+							break
 					cmd_text = f'.биоеб {uid}'
 					print(
 						f'🏆 [Биоб+ {sent_count + 1}/{len(valid_targets)}] '
