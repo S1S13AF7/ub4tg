@@ -2419,6 +2419,7 @@ async def main():
 					print(f'🛡️ Невдала атака! Залишилось патів: {ostalos_pt}/{max_pt}')
 			
 			if '🤒' in t:
+				last_fever_ts = time.time()
 				if re.search(r'(?:less than a minute|меньше минуты)', t, re.IGNORECASE):
 					fever_until = msg_ts + 90
 				else:
@@ -2426,25 +2427,12 @@ async def main():
 					mins_left = int(mins_m.group(1)) if mins_m else 10
 					fever_until = msg_ts + (mins_left + 1) * 60
 				
-				cur_pt = get_pt()
-				min_need = min(max_pt // 2, 10)
-				if not spy_mode and a_h and cur_pt > min_need:
-					print(f'🤒 Гарячка! Патів {cur_pt} > {min_need} — купую вакцину (.хил)...')
-					await asyncio.sleep(random.uniform(1.5, 3.5))
+				if not spy_mode and a_h and get_pt() > 1:
+					await asyncio.sleep(random.uniform(5.0, 6.0))
+					if fever_until <= time.time() or (time.time() - last_fever_ts) < 4.5:
+						return
 					try:
-						ah = await message_q(
-							text='.хил',
-							user_id=6333102398,
-							mark_read=True,
-							delete=False
-						)
-						if ah and ah.raw_text:
-							ah_t = ah.raw_text
-							print(f'💊 Відповідь на .хил: {ah_t}')
-							if any(x in ah_t.lower() for x in ('💉', 'cured', 
-							'вылечен', 'успешно', 'не обнаружена', 'no fever')):
-								fever_until = 0
-								return
+						await client.send_message(6333102398, '.хил')
 					except Exception as e:
 						print(f'⚠️ Помилка при автолікуванні (.хил): {e}')
 				
@@ -2456,7 +2444,7 @@ async def main():
 		########################################################################
 		
 		@client.on(events.NewMessage(outgoing=True, 
-		pattern=re.compile(r'^(?:\.п|[\./!]?мл)$', re.IGNORECASE)))
+		pattern=re.compile(r'^[\./!]?мл$', re.IGNORECASE)))
 		async def cmd_mlab(event):
 			if not event.is_private:
 				return
@@ -2464,7 +2452,7 @@ async def main():
 				return
 			try:
 				chat_ent = await event.get_chat()
-				if getattr(chat_ent, 'bot', False):
+				if getattr(chat_ent,'bot',False):
 					return
 			except Exception:
 				pass
@@ -2480,7 +2468,7 @@ async def main():
 				await client.send_message(6333102398, '/Lab')
 			except Exception as e:
 				mlab_req["msg_id"] = 0
-				err_t=f'❌ Помилка: {e}'
+				err_t = f'❌ Помилка: {e}'
 				await safe_edit(event, err_t)
 		
 		########################################################################
@@ -2613,15 +2601,25 @@ async def main():
 				await safe_edit(event, '❌ SQLite вимкнено в конфігу.')
 				return
 			if bf_run:
-				await safe_edit(event, '⏳ Зараз працює циклічна жралка (<code>.стоп</code>).')
+				await safe_edit(
+					event,
+					'⏳ Зараз працює циклічна жралка (<code>.стоп</code>).'
+				)
 				return
 			if fever_until > int(time.time()):
-				await safe_edit(event, f'🤒 Зараз гарячка ще ~{(fever_until - int(time.time())) // 60 + 1} хв.')
+				fv_m = (fever_until - int(time.time())) // 60 + 1
+				await safe_edit(
+					event,
+					f'🤒 Зараз гарячка ще ~{fv_m} хв.'
+				)
 				return
 			
 			cur_pt = get_pt()
 			if cur_pt <= 1:
-				await safe_edit(event, f'🛑 Мало патогенів ({cur_pt}/{max_pt} шт.).')
+				await safe_edit(
+					event,
+					f'🛑 Мало патогенів ({cur_pt}/{max_pt} шт.).'
+				)
 				return
 			
 			bf_run = True
@@ -2698,7 +2696,9 @@ async def main():
 					r'tg://openmessage\?user_id=(\d+)[^\n]*?\|\s*\+(\d+)',
 					re.IGNORECASE
 				)
-				any_id_pattern = re.compile(r'tg://openmessage\?user_id=(\d+)', re.IGNORECASE)
+				any_id_pattern = re.compile(
+					r'tg://openmessage\?user_id=(\d+)', re.IGNORECASE
+				)
 				
 				now_ts = int(time.time())
 				candidates_ordered = []
