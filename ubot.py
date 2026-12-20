@@ -146,6 +146,7 @@ letal = 1       # рівень летальності = дні	(оновитьс
 a_h = bool(config.get('a_h', False))# автолікування (вакцина)
 pt_time = int(time.time()) # час останньої фіксації патогенів
 fever_until = 0 # timestamp закінчення гарячки (0 = здоровий)
+last_fever_ts = 0.0 # час останнього повідомлення про гарячку
 mlab_req = {"chat_id": 0, "msg_id": 0, "ts": 0}	# запит .п / мл
 spy_mode = bool(config.get('spy_mode', False))	# «тихий» режим
 inviteURL = str(config.get('inviteURL') or inviteURL).strip()
@@ -2397,7 +2398,7 @@ async def main():
 			r'👑\s*(?:The operation to infect|Операция по заражению))'
 		)))
 		async def track_fever(event):
-			global fever_until, ostalos_pt, pt_time
+			global fever_until, last_fever_ts, ostalos_pt, pt_time
 			m = event.message
 			if not event.is_private or m.fwd_from:
 				return
@@ -2457,8 +2458,16 @@ async def main():
 		@client.on(events.NewMessage(outgoing=True, 
 		pattern=re.compile(r'^(?:\.п|[\./!]?мл)$', re.IGNORECASE)))
 		async def cmd_mlab(event):
-			if event.chat_id == 6333102398 or event.chat_id in irises:
+			if not event.is_private:
 				return
+			if event.chat_id in (6333102398, my_id) or event.chat_id in irises:
+				return
+			try:
+				chat_ent = await event.get_chat()
+				if getattr(chat_ent, 'bot', False):
+					return
+			except Exception:
+				pass
 			global mlab_req
 			mlab_req = {
 				"chat_id": event.chat_id,
@@ -2592,7 +2601,7 @@ async def main():
 		
 		########################################################################
 		
-		@client.on(events.NewMessage(outgoing=True, pattern=r'^\.btop$'))
+		@client.on(events.NewMessage(outgoing=True, pattern=r'^\.bt(op)?$'))
 		async def cmd_btop(event):
 			if not is_allowed_chat(event):
 				return
@@ -2616,22 +2625,49 @@ async def main():
 				return
 			
 			bf_run = True
-			await safe_edit(event, '🔍 Збираю 1-шу та 2-гу сторінки Биоб...')
+			await safe_edit(
+				event,
+				'🔍 Збираю Биоб (режим «Только плюсы»)...'
+			)
 			
 			try:
 				pages_html = []
-				async with client.conversation(6333102398, exclusive=False) as conv:
+				async with client.conversation(
+					6333102398, exclusive=False
+				) as conv:
 					await conv.send_message('Биоб')
-					msg1 = await conv.get_response(timeout=15)
-					if msg1 and msg1.raw_text:
-						pages_html.append(utils.sanitize_parse_mode('html').unparse(msg1.raw_text, msg1.entities or []))
+					msg_cur = await conv.get_response(timeout=15)
+					
+					if msg_cur and msg_cur.buttons:
+						plus_btn = None
+						for row in msg_cur.buttons:
+							for btn in row:
+								b_txt = (btn.text or '').strip().lower()
+								if 'только плюсы' in b_txt or 'only plus' in b_txt:
+									plus_btn = btn
+									break
+							if plus_btn:
+								break
+						if plus_btn:
+							await plus_btn.click()
+							await asyncio.sleep(random.uniform(1.2, 2.0))
+							upd = await client.get_messages(
+								6333102398, ids=msg_cur.id
+							)
+							if upd and upd.raw_text:
+								msg_cur = upd
+					
+					if msg_cur and msg_cur.raw_text:
+						h1 = utils.sanitize_parse_mode('html').unparse(
+							msg_cur.raw_text, msg_cur.entities or []
+						)
+						pages_html.append(h1)
 						
-						# Переходимо на 2-гу сторінку по кнопці "2"
-						if msg1.buttons:
+						if msg_cur.buttons:
 							next_btn = None
-							for row in msg1.buttons:
+							for row in msg_cur.buttons:
 								for btn in row:
-									if btn.text.strip() == '2':
+									if (btn.text or '').strip() == '2':
 										next_btn = btn
 										break
 								if next_btn:
@@ -2639,17 +2675,25 @@ async def main():
 							if next_btn:
 								await next_btn.click()
 								await asyncio.sleep(random.uniform(1.2, 2.0))
-								msg2 = await client.get_messages(6333102398, ids=msg1.id)
+								msg2 = await client.get_messages(
+									6333102398, ids=msg_cur.id
+								)
 								if msg2 and msg2.raw_text:
-									h2 = utils.sanitize_parse_mode('html').unparse(msg2.raw_text, msg2.entities or [])
+									h2 = utils.sanitize_parse_mode(
+										'html'
+									).unparse(
+										msg2.raw_text, msg2.entities or []
+									)
 									if h2 not in pages_html:
 										pages_html.append(h2)
 				
 				if not pages_html:
-					await safe_edit(event, '❌ Не вдалося отримати топ біо-досвіду.')
+					await safe_edit(
+						event,
+						'❌ Не вдалося отримати топ біо-досвіду.'
+					)
 					return
 				
-				# Парсимо всі рядки з 1-ї та 2-ї сторінок по порядку
 				row_pattern = re.compile(
 					r'tg://openmessage\?user_id=(\d+)[^\n]*?\|\s*\+(\d+)',
 					re.IGNORECASE
@@ -2657,30 +2701,38 @@ async def main():
 				any_id_pattern = re.compile(r'tg://openmessage\?user_id=(\d+)', re.IGNORECASE)
 				
 				now_ts = int(time.time())
-				candidates_ordered = [] # від 1-го до останнього місця
+				candidates_ordered = []
 				seen_ids = set()
 				
 				for h_page in pages_html:
 					for uid_s in any_id_pattern.findall(h_page):
 						uid_i = int(uid_s)
 						if uid_i >= 100 and uid_i not in noeb:
-							c.execute("""INSERT OR IGNORE INTO avocado 
-							(user_id, when_int, bio_int, expr_int, expr_str) 
-							VALUES (?, ?, 1, ?, ?)""",
-							(uid_i, now_ts,restart_timestamp,restart_date_str))
+							c.execute(
+								"""INSERT OR IGNORE INTO avocado 
+								(user_id, when_int, bio_int,
+								expr_int, expr_str) 
+								VALUES (?, ?, 1, ?, ?)""",
+								(
+									uid_i, now_ts,
+									restart_timestamp, restart_date_str
+								)
+							)
 					
-					# Відбираємо рядки без ⏳ і з активним +X
 					for m_row in row_pattern.finditer(h_page):
 						uid = int(m_row.group(1))
 						plus_val = int(m_row.group(2))
-						if uid in seen_ids or uid < 100 or uid == my_id:
+						if (
+							uid in seen_ids
+							or uid < 100
+							or uid == my_id
+							or plus_val < 1
+						):
 							continue
 						seen_ids.add(uid)
 						candidates_ordered.append((uid, plus_val))
 				
 				conn.commit()
-				
-				# Розвертаємо список: спочатку низ 2-ї сторінки, потім низ 1-ї сторінки
 				candidates_ordered.reverse()
 				
 				valid_targets = []
@@ -2695,31 +2747,48 @@ async def main():
 				
 				if not valid_targets:
 					await safe_edit(
-					event,
-					f'🤷 Нема цілей (p:{len(pages_html)}, '
-					f'c:{len(candidates_ordered)}).'
-				)
-
+						event,
+						f'🤷 Нема плюсових цілей '
+						f'(p:{len(pages_html)}, c:{len(candidates_ordered)}).'
+					)
 					return
 				
-				await safe_edit(event, f'🎯 Знайдено {len(valid_targets)} цілей знизу топу. Атакую...')
+				await safe_edit(
+					event,
+					f'🎯 Знайдено {len(valid_targets)} плюсових цілей. '
+					f'Атакую...'
+				)
 				sent_count = 0
 				
 				for uid, plus_val in valid_targets:
-					if not bf_run or fever_until > int(time.time()) or get_pt() <= 1:
+					if (
+						not bf_run
+						or fever_until > int(time.time())
+						or get_pt() <= 1
+					):
 						break
 					cmd_text = f'.биоеб {uid}'
-					print(f'🏆 [Биоб {sent_count + 1}/{len(valid_targets)}] {cmd_text} (очікуємо +{plus_val})')
+					print(
+						f'🏆 [Биоб+ {sent_count + 1}/{len(valid_targets)}] '
+						f'{cmd_text} (очікуємо +{plus_val})'
+					)
 					await client.send_message(6333102398, cmd_text)
 					sent_count += 1
 					await asyncio.sleep(random.uniform(2.5, 4.5))
 				
-				if sent_count > 0 and (time.time() - last_bz_time > 15) and fever_until <= int(time.time()):
+				if (
+					sent_count > 0
+					and (time.time() - last_bz_time > 15)
+					and fever_until <= int(time.time())
+				):
 					last_bz_time = time.time()
 					await asyncio.sleep(random.uniform(1.5, 2.5))
 					await client.send_message(6333102398, '/бж')
 				
-				res_txt = f'✅ Простріл топу завершено! Атак: {sent_count} | Залишок патів: ~{get_pt()}/{max_pt}'
+				res_txt = (
+					f'✅ Простріл топу (+) завершено! Атак: {sent_count} | '
+					f'Залишок патів: ~{get_pt()}/{max_pt}'
+				)
 				print(res_txt)
 				await safe_edit(event, res_txt)
 				
