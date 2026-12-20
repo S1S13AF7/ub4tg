@@ -2463,19 +2463,19 @@ async def main():
 					pt_time = msg_ts
 					print(f'🛡️ Невдала атака! Залишилось патів: {ostalos_pt}/{max_pt}')
 			
-				if '🤒' in t:
-					last_fever_ts = time.time()
-					if re.search(r'(?:less than a minute|меньше минуты)', t, re.IGNORECASE):
-						fever_until = msg_ts + 70
-					else:
-						mins_m = re.search(r'(\d+)\s*(?:min|мин)', t)
-						mins_left = int(mins_m.group(1)) if mins_m else 10
-						fever_until = msg_ts + (mins_left + 1) * 60
-					
-					asyncio.create_task(auto_heal())
-					
-					wait_m = max(1, (fever_until - int(time.time())) // 60)
-					print(f'🤒 Спіймали гарячку! Спимо ~{wait_m} хв.')
+			if '🤒' in t:
+				last_fever_ts = time.time()
+				if re.search(r'(?:less than a minute|меньше минуты)', t, re.IGNORECASE):
+					fever_until = msg_ts + 70
+				else:
+					mins_m = re.search(r'(\d+)\s*(?:min|мин)', t)
+					mins_left = int(mins_m.group(1)) if mins_m else 10
+					fever_until = msg_ts + (mins_left + 1) * 60
+				
+				asyncio.create_task(auto_heal())
+				
+				wait_m = max(1, (fever_until - int(time.time())) // 60)
+				print(f'🤒 Спіймали гарячку! Спимо ~{wait_m} хв.')
 			else:
 				fever_until = 0
 		
