@@ -147,6 +147,7 @@ a_h = bool(config.get('a_h', False))# автолікування (вакцина
 pt_time = int(time.time()) # час останньої фіксації патогенів
 fever_until = 0 # timestamp закінчення гарячки (0 = здоровий)
 last_fever_ts = 0.0 # час останнього повідомлення про гарячку
+heal_pending = False # чи вже заплановано автолікування (.хил)
 mlab_req = {"chat_id": 0, "msg_id": 0, "ts": 0}	# запит .п / мл
 spy_mode = bool(config.get('spy_mode', False))	# «тихий» режим
 inviteURL = str(config.get('inviteURL') or inviteURL).strip()
@@ -1254,6 +1255,30 @@ async def main():
 			return
 		
 		########################################################################
+		
+		async def auto_heal():
+			global heal_pending, last_fever_ts, fever_until
+			if spy_mode or not a_h or get_pt() <= 1:
+				return
+			last_fever_ts = time.time()
+			if heal_pending:
+				return
+			heal_pending = True
+			try:
+				while True:
+					wait_left=(last_fever_ts+random.uniform(5,6))-time.time()
+					if wait_left <= 0:
+						break
+					await asyncio.sleep(wait_left)
+				if not spy_mode and a_h and get_pt() > 1:
+					await client.send_message(6333102398, '.хил')
+					fever_until = 0
+			except Exception as e:
+				print(f'⚠️ Помилка при автолікуванні (.хил): {e}')
+			finally:
+				heal_pending = False
+		
+		########################################################################		
 		
 		def get_pt() -> int:
 			global ostalos_pt, pt_time
