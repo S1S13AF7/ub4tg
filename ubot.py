@@ -2024,7 +2024,7 @@ async def main():
 						)
 					except Exception:
 						pass
-				if db_pymysql:
+				if db_pymysql and who_uid == my_id:
 					try:
 						d.execute(
 							"""INSERT INTO `tg_bio_users`
@@ -2468,7 +2468,7 @@ async def main():
 				await client.send_message(6333102398, '/Lab')
 			except Exception as e:
 				mlab_req["msg_id"] = 0
-				err_t = f'❌ Помилка: {e}'
+				err_t=f'❌ Помилка: {e}'
 				await safe_edit(event, err_t)
 		
 		########################################################################
@@ -2601,31 +2601,20 @@ async def main():
 				await safe_edit(event, '❌ SQLite вимкнено в конфігу.')
 				return
 			if bf_run:
-				await safe_edit(
-					event,
-					'⏳ Зараз працює циклічна жралка (<code>.стоп</code>).'
-				)
+				await safe_edit(event, '⏳ Зараз працює циклічна жралка (<code>.стоп</code>).')
 				return
 			
 			cur_pt = get_pt()
 			if cur_pt <= 1:
-				await safe_edit(
-					event,
-					f'🛑 Мало патогенів ({cur_pt}/{max_pt} шт.).'
-				)
+				await safe_edit(event, f'🛑 Мало патогенів ({cur_pt}/{max_pt} шт.).')
 				return
 			
 			bf_run = True
-			await safe_edit(
-				event,
-				'🔍 Збираю Биоб (режим «Только плюсы»)...'
-			)
+			await safe_edit(event, '🔍 Збираю Биоб («Только плюсы»)...')
 			
 			try:
 				pages_html = []
-				async with client.conversation(
-					6333102398, exclusive=False
-				) as conv:
+				async with client.conversation(6333102398, exclusive=False) as conv:
 					await conv.send_message('Биоб')
 					msg_cur = await conv.get_response(timeout=15)
 					
@@ -2642,16 +2631,12 @@ async def main():
 						if plus_btn:
 							await plus_btn.click()
 							await asyncio.sleep(random.uniform(1.2, 2.0))
-							upd = await client.get_messages(
-								6333102398, ids=msg_cur.id
-							)
+							upd = await client.get_messages(6333102398, ids=msg_cur.id)
 							if upd and upd.raw_text:
 								msg_cur = upd
 					
 					if msg_cur and msg_cur.raw_text:
-						h1 = utils.sanitize_parse_mode('html').unparse(
-							msg_cur.raw_text, msg_cur.entities or []
-						)
+						h1 = utils.sanitize_parse_mode('html').unparse(msg_cur.raw_text, msg_cur.entities or [])
 						pages_html.append(h1)
 						
 						if msg_cur.buttons:
@@ -2666,32 +2651,21 @@ async def main():
 							if next_btn:
 								await next_btn.click()
 								await asyncio.sleep(random.uniform(1.2, 2.0))
-								msg2 = await client.get_messages(
-									6333102398, ids=msg_cur.id
-								)
+								msg2 = await client.get_messages(6333102398, ids=msg_cur.id)
 								if msg2 and msg2.raw_text:
-									h2 = utils.sanitize_parse_mode(
-										'html'
-									).unparse(
-										msg2.raw_text, msg2.entities or []
-									)
+									h2 = utils.sanitize_parse_mode('html').unparse(msg2.raw_text, msg2.entities or [])
 									if h2 not in pages_html:
 										pages_html.append(h2)
 				
 				if not pages_html:
-					await safe_edit(
-						event,
-						'❌ Не вдалося отримати топ біо-досвіду.'
-					)
+					await safe_edit(event, '❌ Не вдалося отримати топ біо-досвіду.')
 					return
 				
 				row_pattern = re.compile(
-					r'tg://openmessage\?user_id=(\d+)[^\n]*?\|\s*\+(\d+)',
+					r'tg://openmessage\?user_id=(\d+)[^\n]*?\|\s*\+(\d+)[^\n]*',
 					re.IGNORECASE
 				)
-				any_id_pattern = re.compile(
-					r'tg://openmessage\?user_id=(\d+)', re.IGNORECASE
-				)
+				any_id_pattern = re.compile(r'tg://openmessage\?user_id=(\d+)', re.IGNORECASE)
 				
 				now_ts = int(time.time())
 				candidates_ordered = []
@@ -2701,26 +2675,15 @@ async def main():
 					for uid_s in any_id_pattern.findall(h_page):
 						uid_i = int(uid_s)
 						if uid_i >= 100 and uid_i not in noeb:
-							c.execute(
-								"""INSERT OR IGNORE INTO avocado 
-								(user_id, when_int, bio_int,
-								expr_int, expr_str) 
-								VALUES (?, ?, 1, ?, ?)""",
-								(
-									uid_i, now_ts,
-									restart_timestamp, restart_date_str
-								)
-							)
+							c.execute("""INSERT OR IGNORE INTO avocado 
+							(user_id, when_int, bio_int, expr_int, expr_str) 
+							VALUES (?, ?, 1, ?, ?)""",
+							(uid_i,now_ts,restart_timestamp,restart_date_str))
 					
 					for m_row in row_pattern.finditer(h_page):
 						uid = int(m_row.group(1))
 						plus_val = int(m_row.group(2))
-						if (
-							uid in seen_ids
-							or uid < 100
-							or uid == my_id
-							or plus_val < 1
-						):
+						if uid in seen_ids or uid < 100 or uid == my_id or plus_val < 1 or '⏳' in m_row.group(0):
 							continue
 						seen_ids.add(uid)
 						candidates_ordered.append((uid, plus_val))
@@ -2739,18 +2702,10 @@ async def main():
 						break
 				
 				if not valid_targets:
-					await safe_edit(
-						event,
-						f'🤷 Нема плюсових цілей '
-						f'(p:{len(pages_html)}, c:{len(candidates_ordered)}).'
-					)
+					await safe_edit(event, f'🤷 Нема плюсових цілей (p:{len(pages_html)}, c:{len(candidates_ordered)}).')
 					return
 				
-				await safe_edit(
-					event,
-					f'🎯 Знайдено {len(valid_targets)} плюсових цілей. '
-					f'Атакую...'
-				)
+				await safe_edit(event, f'🎯 Знайдено {len(valid_targets)} плюсових цілей. Атакую...')
 				sent_count = 0
 				
 				for uid, plus_val in valid_targets:
@@ -2762,27 +2717,18 @@ async def main():
 						if fever_until > int(time.time()):
 							break
 					cmd_text = f'.биоеб {uid}'
-					print(
-						f'🏆 [Биоб+ {sent_count + 1}/{len(valid_targets)}] '
-						f'{cmd_text} (очікуємо +{plus_val})'
-					)
+					print(f'🏆 [Биоб {sent_count + 1}/{len(valid_targets)}] {cmd_text} (очікуємо +{plus_val})')
 					await client.send_message(6333102398, cmd_text)
 					sent_count += 1
 					await asyncio.sleep(random.uniform(2.5, 4.5))
 				
-				if (
-					sent_count > 0
-					and (time.time() - last_bz_time > 15)
-					and fever_until <= int(time.time())
-				):
+				if sent_count > 0 and (time.time() - last_bz_time > 15) and fever_until <= int(time.time()):
 					last_bz_time = time.time()
 					await asyncio.sleep(random.uniform(1.5, 2.5))
 					await client.send_message(6333102398, '/бж')
 				
-				res_txt = (
-					f'✅ Простріл топу (+) завершено! Атак: {sent_count} | '
-					f'Залишок патів: ~{get_pt()}/{max_pt}'
-				)
+				res_txt = f'''✅ Простріл топу (+) завершено! 
+Атак: {sent_count} | Залишок патів: ~{get_pt()}/{max_pt}'''
 				print(res_txt)
 				await safe_edit(event, res_txt)
 				
