@@ -2126,6 +2126,7 @@ async def main():
 						con.commit()
 					print(f'➕ Мене заразив @{u1id} — додано в базу.')
 					asyncio.create_task(auto_heal())
+					return
 				
 				if u1id == my_id:
 					p_bio, p_days, p_rem, p_vir = parse_details(h, t)
@@ -2462,26 +2463,19 @@ async def main():
 					pt_time = msg_ts
 					print(f'🛡️ Невдала атака! Залишилось патів: {ostalos_pt}/{max_pt}')
 			
-			if '🤒' in t:
-				last_fever_ts = time.time()
-				if re.search(r'(?:less than a minute|меньше минуты)', t, re.IGNORECASE):
-					fever_until = msg_ts + 90
-				else:
-					mins_m = re.search(r'(\d+)\s*(?:min|мин)', t)
-					mins_left = int(mins_m.group(1)) if mins_m else 10
-					fever_until = msg_ts + (mins_left + 1) * 60
-				
-				if not spy_mode and a_h and get_pt() > 1:
-					await asyncio.sleep(random.uniform(5.0, 6.0))
-					if fever_until <= time.time() or (time.time() - last_fever_ts) < 4.5:
-						return
-					try:
-						await client.send_message(6333102398, '.хил')
-					except Exception as e:
-						print(f'⚠️ Помилка при автолікуванні (.хил): {e}')
-				
-				wait_m = max(1, (fever_until - int(time.time())) // 60)
-				print(f'🤒 Спіймали гарячку! Спимо ~{wait_m} хв.')
+				if '🤒' in t:
+					last_fever_ts = time.time()
+					if re.search(r'(?:less than a minute|меньше минуты)', t, re.IGNORECASE):
+						fever_until = msg_ts + 70
+					else:
+						mins_m = re.search(r'(\d+)\s*(?:min|мин)', t)
+						mins_left = int(mins_m.group(1)) if mins_m else 10
+						fever_until = msg_ts + (mins_left + 1) * 60
+					
+					asyncio.create_task(auto_heal())
+					
+					wait_m = max(1, (fever_until - int(time.time())) // 60)
+					print(f'🤒 Спіймали гарячку! Спимо ~{wait_m} хв.')
 			else:
 				fever_until = 0
 		
