@@ -148,7 +148,7 @@ pt_time = int(time.time()) # час останньої фіксації пато
 fever_until = 0 # timestamp закінчення гарячки (0 = здоровий)
 last_fever_ts = 0.0 # час останнього повідомлення про гарячку
 heal_pending = False # чи вже заплановано автолікування (.хил)
-mlab_req = {"chat_id": 0, "msg_id": 0, "ts": 0}	# запит .п / мл
+mlab_req = {"chat_id": 0, "msg_id": 0, "ts": 0}	# запит мл в лс
 spy_mode = bool(config.get('spy_mode', False))	# «тихий» режим
 inviteURL = str(config.get('inviteURL') or inviteURL).strip()
 u_api_url = str(config.get('u_api_url') or u_api_url).strip()
@@ -1258,7 +1258,7 @@ async def main():
 		
 		async def auto_heal():
 			global heal_pending, last_fever_ts, fever_until
-			if spy_mode or not a_h or get_pt() <= 1:
+			if spy_mode or not a_h or not bf_run or get_pt() <= 1:
 				return
 			last_fever_ts = time.time()
 			if heal_pending:
@@ -1270,7 +1270,7 @@ async def main():
 					if wait_left <= 0:
 						break
 					await asyncio.sleep(wait_left)
-				if not spy_mode and a_h and get_pt() > 1:
+				if not spy_mode and a_h and bf_run and get_pt() > 1:
 					await client.send_message(6333102398, '.хил')
 			except Exception as e:
 				print(f'⚠️ Помилка при автолікуванні (.хил): {e}')
@@ -1923,7 +1923,8 @@ async def main():
 			if not event.is_private or event.message.fwd_from:
 				return
 			print('⚠️ Мене заразили (ЛС без ID).')
-			asyncio.create_task(auto_heal())
+			if not spy_mode and a_h and bf_run and get_pt() > 1:
+				asyncio.create_task(auto_heal())
 		
 		@client.on(events.NewMessage(incoming=True, from_users=6333102398))
 		async def infect_router(event):
@@ -2125,7 +2126,8 @@ async def main():
 					if db_pymysql:
 						con.commit()
 					print(f'➕ Мене заразив @{u1id} — додано в базу.')
-					asyncio.create_task(auto_heal())
+					if not spy_mode and a_h and bf_run and get_pt()>1:
+						asyncio.create_task(auto_heal())
 					return
 				
 				if u1id == my_id:
@@ -2234,7 +2236,8 @@ async def main():
 			if uid_single == my_id:
 				if is_passive_inf:
 					print('⚠️ Мене заразили (без нападника).')
-					asyncio.create_task(auto_heal())
+					if not spy_mode and a_h and bf_run and get_pt()>1:
+						asyncio.create_task(auto_heal())
 				return
 			
 			save_unknown_victim(uid_single)
@@ -2472,7 +2475,8 @@ async def main():
 					mins_left = int(mins_m.group(1)) if mins_m else 10
 					fever_until = msg_ts + (mins_left + 1) * 60
 				
-				asyncio.create_task(auto_heal())
+				if not spy_mode and a_h and bf_run and get_pt()>1:
+					asyncio.create_task(auto_heal())
 				
 				wait_m = max(1, (fever_until - int(time.time())) // 60)
 				print(f'🤒 Спіймали гарячку! Спимо ~{wait_m} хв.')
