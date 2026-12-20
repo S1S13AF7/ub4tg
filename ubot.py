@@ -81,13 +81,12 @@ def save_config():
 		'spy_mode': bool(config.get('spy_mode', False)),
 		'wakelock': bool(config.get('wakelock', False)),
 		'farm': bool(config.get('farm', True)),
-		'mine': bool(config.get('mine', True)),
 		'a_h': bool(config.get('a_h', False))
 	}
 	# Дописуємо в кінець усі інші ключі, які вже були в конфігу (старі або кастомні)
 	for k, v in config.items():
 		if k not in ordered_config:
-			ordered_config[k] = v
+			ordered_config[k] = False if k == 'mine' else v
 	with open(CONFIG_PATH, "w", encoding="utf-8") as write_file:
 		json.dump(ordered_config, write_file, ensure_ascii=False, indent='\t')
 
@@ -131,7 +130,7 @@ mysql_conf = config.get('mysql') if isinstance(config.get('mysql'), dict) else {
 config['mysql'] = mysql_conf
 
 farm = bool(config.get('farm', True))
-mine = bool(config.get('mine', True))
+mine = False
 f_run = False
 m_run = False
 bf_run = False
@@ -312,7 +311,7 @@ except OSError:
 ################################################################################
 
 async def main():
-	global db_pymysql, ch_id, mine, my_secret, uapi_ok
+	global db_pymysql, ch_id, my_secret, uapi_ok
 	async with TelegramClient(sessdb, api_id, api_hash, timeout=300) as client:
 		client.parse_mode="HTML"
 		print('User-Bot started')
@@ -1348,64 +1347,6 @@ async def main():
 		
 		########################################################################
 		
-		async def Mining(w: float = 0.9973):
-			global m_run,mine
-			if m_run:
-				return
-			m_run = True
-			try:
-				if int(w)>1:
-					print(f'⏳ wait {w}')
-				await asyncio.sleep(w)
-				while mine:
-					try:
-						д = int(time.time())
-						w = float(0.7777777)
-						m = await message_q(
-						text='/Mine',
-						user_id=6333102398,
-						mark_read=True,
-						delete=False)
-						if m.text:
-							t = m.raw_text
-							if m.date:
-								д = int(datetime.timestamp(m.date))
-							if ('not been created' in t
-							or '🔒 Feature locked' in t
-							or 'ещё не создана' in t):
-								mine = False # force stop
-								break # припинити виконання
-							print(t) # показать в консолі текст відповіді
-							if 'Successful mining' in t or 'Удачная попытка' in t:
-								w = random.uniform(7200.0072,7227.7227)
-								if db_pymysql:
-									await smt(my_id, д)
-							elif '👎🏻💔 No luck!' in t or '👎🏻💔 Неудача!' in t:
-								w = random.uniform(2.5, 7.5) # невеликий запас
-								H = re.findall(r'(\d+)\s*(?:h|ч)', t)
-								M = re.findall(r'(\d{1,2})\s*(?:min|мин)', t)
-								if H:
-									w += int(H[0]) * 3600
-								if M:
-									w += int(M[0]) * 60
-							else:
-								# Якщо був якийсь інший??
-								print(f'відповідь "{t}" не розпізнана')
-								w = random.uniform(9,999)
-						else:
-							# Вобще нема ніякого текста
-							w = random.uniform(111,999)
-						print(f'⏳ wait {w}')
-						await asyncio.sleep(w)
-					except Exception as e:
-						w = random.uniform(66,99) # random wait
-						print(f"⚠️ Помилка під час майнінгу: {e}. Повтор через {w} сек...")
-						await asyncio.sleep(w)  # Пауза перед наступною спробою, щоб не спамити
-			finally:
-				m_run = False  # навіть якщо станеться помилка чи break
-		
-		########################################################################
-		
 		async def ферма():
 			global f_run
 			if ch_id==0:
@@ -1504,10 +1445,6 @@ async def main():
 					u=int(r[0])
 					if db_pymysql and u>0:
 						await sft(u,д)
-			if m_run:
-				return
-			else:
-				await Mining(1) # Тупо врубаємо майн після успішної ферми
 		
 		########################################################################
 		
@@ -1673,8 +1610,6 @@ async def main():
 		async def New_level(event):
 			t = event.message.raw_text
 			print(t) # показать в консолі
-			if '⛏️ Mining' in t:
-				await Mining(1)
 		
 		@client.on(events.NewMessage(incoming=True,from_users=6333102398,
 		pattern=r'👍🏻❤️ (Successful mining attempt|Удачная попытка майнинга)!'))
@@ -1682,11 +1617,6 @@ async def main():
 			m = event.message
 			if db_pymysql and m.date:
 				await smt(my_id, int(datetime.timestamp(m.date)))
-			if m_run:
-				return
-			else:
-				#print(m.raw_text)
-				await Mining(random.uniform(7200.0072,7227.7227))
 		
 		########################################################################
 		
