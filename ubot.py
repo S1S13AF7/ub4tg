@@ -2058,12 +2058,24 @@ async def main():
 			# ================================================================
 			# ВАРІАНТ А: 2 і більше ID (нападник + жертва)
 			# ================================================================
+			is_passive_inf = bool(re.search(
+				r'(?:was\s+infected|был[ао]?\s+заражен[ао]?)', t, re.IGNORECASE
+			))
+			is_organizer = bool(re.search(
+				r'(?:Organizer|Организатор)\s*:', t, re.IGNORECASE
+			))
+			
+			# ================================================================
+			# ВАРІАНТ А: 2 і більше ID (нападник + жертва)
+			# ================================================================
 			if len(ids) >= 2:
-				log_win_2id(m,h)
-				u1id = ids[0]
-				u2id = ids[1]
+				log_win_2id(m, h)
+				if is_passive_inf or is_organizer:
+					u2id, u1id = ids[0], ids[1]
+				else:
+					u1id, u2id = ids[0], ids[1]
 				
-				if not is_infect_msg:
+				if not is_infect_msg and not is_passive_inf:
 					save_unknown_victim(u1id)
 					save_unknown_victim(u2id)
 					if db_sqlite3:
@@ -2081,6 +2093,9 @@ async def main():
 					if db_pymysql:
 						con.commit()
 					print(f'➕ Мене заразив @{u1id} — додано в базу.')
+					if not spy_mode and a_h and get_pt() > 1:
+						await asyncio.sleep(random.uniform(4.0, 7.0))
+						await client.send_message(6333102398, '.хил')
 					return
 				
 				if u1id == my_id:
@@ -2187,14 +2202,16 @@ async def main():
 			uid_single = ids[0]
 			
 			if uid_single == my_id:
+				if is_passive_inf:
+					print('⚠️ Мене заразили (без нападника).')
+					if not spy_mode and a_h and get_pt() > 1:
+						await asyncio.sleep(random.uniform(4.0, 7.0))
+						await client.send_message(6333102398, '.хил')
 				return
 			
 			save_unknown_victim(uid_single)
 			
-			is_organizer = bool(re.search(
-				r'(?:Organizer|Организатор)\s*:', t, re.IGNORECASE
-			))
-			is_incoming_attack = is_organizer or bool(re.search(
+			is_incoming_attack = is_organizer or is_passive_inf or bool(re.search(
 				r'(?:You are infected|You lost|Вы заражены|Вы потеряли)',
 				t, re.IGNORECASE
 			))
