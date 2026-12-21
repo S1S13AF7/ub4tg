@@ -1751,7 +1751,7 @@ async def main():
 			):
 				win_dump_path = os.path.join(base_win_dir, f"{my_id}.txt")
 		
-		def log_win_2id(msg_obj, html_txt: str):
+		def log2win(msg_obj, html_txt: str):
 			if not win_dump_path:
 				return
 			try:
@@ -1987,16 +1987,16 @@ async def main():
 						)
 					except Exception:
 						pass
-				if db_pymysql and who_uid == my_id:
+				if db_pymysql:
 					try:
 						d.execute(
 							"""INSERT INTO `tg_bio_users`
 							(`user_id`, `when_int`, `profit`, `p_name`, `p_upd`)
 							VALUES (%s, %s, 1, %s, %s)
 							ON DUPLICATE KEY UPDATE
-								p_name = IF(VALUES(p_upd) >= p_upd,
+								p_name = IF(VALUES(p_upd) > p_upd,
 									VALUES(p_name), p_name),
-								p_upd = IF(VALUES(p_upd) >= p_upd,
+								p_upd = IF(VALUES(p_upd) > p_upd,
 									VALUES(p_upd), p_upd)""",
 							(who_uid, ts, p_vir, ts)
 						)
@@ -2032,7 +2032,7 @@ async def main():
 			# ВАРІАНТ А: 2 і більше ID (нападник + жертва)
 			# ================================================================
 			if len(ids) >= 2:
-				log_win_2id(m, h)
+				log2win(m, h)
 				if is_passive_inf or is_organizer:
 					u2id, u1id = ids[0], ids[1]
 				else:
@@ -2162,6 +2162,8 @@ async def main():
 			# ВАРІАНТ Б: Рівно 1 ID (організатор атаки або невідомий формат)
 			# ================================================================
 			uid_single = ids[0]
+			if is_infect_msg or is_passive_inf:
+				log2win(m, h)
 			
 			if uid_single == my_id:
 				if is_passive_inf:
