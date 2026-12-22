@@ -142,6 +142,7 @@ ostalos_pt= 10	# поточні патогени (на старті припус
 max_pt = 10     # макс. запас патогенів (оновиться з лаби)
 kvala = 1       # рівень кваліфікації 1..60 (оновиться з лаби)
 letal = 1       # рівень летальності = дні	(оновиться з лаби)
+min_pt = min(10, max_pt // 2) # мінімально необхідна кількість
 a_h = bool(config.get('a_h', False))# автолікування (вакцина)
 pt_time = int(time.time()) # час останньої фіксації патогенів
 fever_until = 0 # timestamp закінчення гарячки (0 = здоровий)
@@ -269,7 +270,7 @@ try:
 			kvala = max(1, min(60, int(loaded_mlab.get("kvala", 1))))
 			max_pt = max(1, int(loaded_mlab.get("max_pt", 10)))
 			letal = max(1, int(loaded_mlab.get("letal", 1)))
-			ostalos_pt = max_pt
+			min_pt = min(10, max_pt // 2) # мінімально необхідна кількість
 			mlab.update({"kvala": kvala, "max_pt": max_pt, "letal": letal})
 except Exception:
 	with open(mlab_file, "w", encoding="utf-8") as write_file:
@@ -1853,7 +1854,7 @@ async def main():
 			if not event.is_private or event.message.fwd_from:
 				return
 			print('⚠️ Мене заразили (ЛС без ID).')
-			if not spy_mode and a_h and bf_run and get_pt() > 1:
+			if not spy_mode and a_h and bf_run and get_pt() > min_pt:
 				asyncio.create_task(auto_heal())
 		
 		@client.on(events.NewMessage(incoming=True, from_users=6333102398))
@@ -2056,7 +2057,7 @@ async def main():
 					if db_pymysql:
 						con.commit()
 					print(f'➕ Мене заразив @{u1id} — додано в базу.')
-					if not spy_mode and a_h and bf_run and get_pt()>1:
+					if not spy_mode and a_h and bf_run and get_pt() >= min_pt:
 						asyncio.create_task(auto_heal())
 					return
 				
@@ -2168,7 +2169,7 @@ async def main():
 			if uid_single == my_id:
 				if is_passive_inf:
 					print('⚠️ Мене заразили (без нападника).')
-					if not spy_mode and a_h and bf_run and get_pt()>1:
+					if not spy_mode and a_h and bf_run and get_pt()>=min_pt:
 						asyncio.create_task(auto_heal())
 				return
 			
@@ -2271,7 +2272,7 @@ async def main():
 		@client.on(events.NewMessage(incoming=True, pattern=lab_pattern))
 		@client.on(events.MessageEdited(incoming=True, pattern=lab_pattern))
 		async def parse_my_lab(event):
-			global ostalos_pt, max_pt, kvala, letal, pt_time, fever_until, mlab_req
+			global ostalos_pt, max_pt, min_pt, kvala, letal, pt_time, fever_until, mlab_req
 			m = event.message
 			if m.fwd_from:
 				s = m.fwd_from.from_id.user_id if isinstance(m.fwd_from.from_id, 
@@ -2310,6 +2311,7 @@ async def main():
 			if pt_m:
 				ostalos_pt = int(pt_m.group(1))
 				max_pt = int(pt_m.group(2))
+				min_pt = min(10,max_pt//2)
 				updates["max_pt"] = max_pt
 				
 				step_sec = max(60, (61 - kvala) * 60)
